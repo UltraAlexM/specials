@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku - Telegram Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #e8f8f5 0%, #d5f3e8 100%);
+            min-height: 100vh;
+            padding: 5px;
+            color: #2d5a3d;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 100vw;
+            width: 100%;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(45, 90, 61, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Start Screen Styles */
+        .start-screen {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .start-screen.hidden {
+            display: none;
+        }
+
+        .logo {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .start-title {
+            font-size: 36px;
+            font-weight: bold;
+            color: #2d5a3d;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(45, 90, 61, 0.1);
+        }
+
+        .start-subtitle {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 30px;
+        }
+
+        .start-difficulty {
+            margin-bottom: 40px;
+        }
+
+        .start-difficulty h3 {
+            font-size: 18px;
+            color: #2d5a3d;
+            margin-bottom: 15px;
+        }
+
+        .start-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-width: 250px;
+            margin: 0 auto;
+        }
+
+        .start-btn {
+            padding: 16px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .start-btn.easy {
+            background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+            color: white;
+        }
+
+        .start-btn.medium {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            color: white;
+        }
+
+        .start-btn.hard {
+            background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+            color: white;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Game Screen Styles */
+        .game-screen {
+            display: none;
+        }
+
+        .game-screen.active {
+            display: block;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2d5a3d;
+            margin-bottom: 5px;
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: #f0fdf4;
+            border: 2px solid #a7f3d0;
+            color: #2d5a3d;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .back-btn:hover {
+            background: #dcfce7;
+        }
+
+        .game-controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .control-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+        }
+
+        .new-game-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        .new-game-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .hint-btn {
+            background: #f0fdf4;
+            color: #2d5a3d;
+            border: 2px solid #a7f3d0;
+        }
+
+        .hint-btn:hover:not(:disabled) {
+            background: #dcfce7;
+        }
+
+        .hint-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px;
+            background: #2d5a3d;
+            padding: 2px;
+            border-radius: 10px;
+            margin: 0 auto 15px auto;
+            box-shadow: 0 8px 25px rgba(45, 90, 61, 0.2);
+            width: 100%;
+            max-width: calc(100vw - 40px);
+        }
+
+        .sudoku-cell {
+            aspect-ratio: 1;
+            border: none;
+            background: white;
+            font-size: calc(min(4vw, 16px));
+            font-weight: bold;
+            text-align: center;
+            color: #2d5a3d;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 1px;
+            width: 100%;
+            height: auto;
+            min-height: calc(min(10vw, 36px));
+        }
+
+        .sudoku-cell:nth-child(3n):not(:nth-child(9n)) {
+            border-right: 2px solid #2d5a3d;
+        }
+
+        .sudoku-cell:nth-child(n+19):nth-child(-n+27),
+        .sudoku-cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #2d5a3d;
+        }
+
+        .sudoku-cell.given {
+            background: #f0fdf4;
+            color: #059669;
+            font-weight: 900;
+        }
+
+        .sudoku-cell.selected {
+            background: #a7f3d0;
+            box-shadow: 0 0 0 2px #10b981;
+        }
+
+        .sudoku-cell.error {
+            background: #fef2f2;
+            color: #dc2626;
+            animation: shake 0.3s ease-in-out;
+        }
+
+        .sudoku-cell.hint {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .sudoku-cell:hover:not(.given) {
+            background: #ecfdf5;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+
+        .number-pad {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            margin-bottom: 15px;
+        }
+
+        .number-btn {
+            aspect-ratio: 1;
+            border: none;
+            background: white;
+            border: 2px solid #a7f3d0;
+            border-radius: 8px;
+            font-size: calc(min(4vw, 16px));
+            font-weight: bold;
+            color: #2d5a3d;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            min-height: calc(min(12vw, 44px));
+        }
+
+        .number-btn:hover {
+            background: #ecfdf5;
+            transform: scale(1.05);
+        }
+
+        .number-btn:active {
+            transform: scale(0.95);
+        }
+
+        .erase-btn {
+            background: #fee2e2;
+            border-color: #fca5a5;
+            color: #dc2626;
+        }
+
+        .erase-btn:hover {
+            background: #fecaca;
+        }
+
+        .status {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .timer {
+            font-size: 20px;
+            font-weight: bold;
+            color: #059669;
+            margin-bottom: 5px;
+        }
+
+        .hints-left {
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .difficulty-display {
+            font-size: 14px;
+            font-weight: 600;
+            color: #059669;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .victory {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(16, 185, 129, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .victory.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .victory-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            max-width: 90vw;
+        }
+
+        .victory-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #059669;
+            margin-bottom: 10px;
+        }
+
+        .victory-time {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 20px;
+        }
+
+        .play-again-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+        }
+
+        .play-again-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .back-to-menu-btn {
+            background: #f0fdf4;
+            color: #2d5a3d;
+            border: 2px solid #a7f3d0;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .back-to-menu-btn:hover {
+            background: #dcfce7;
+        }
+
+        @media (max-width: 380px) {
+            .container {
+                padding: 10px;
+                margin: 2px;
+                border-radius: 10px;
+            }
+            
+            .sudoku-cell {
+                font-size: calc(min(3.5vw, 14px));
+                min-height: calc(min(9vw, 32px));
+            }
+            
+            .number-btn {
+                font-size: calc(min(3.5vw, 14px));
+                min-height: calc(min(10vw, 38px));
+            }
+
+            .start-title {
+                font-size: 28px;
+            }
+
+            .logo {
+                font-size: 48px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Start Screen -->
+        <div class="start-screen" id="start-screen">
+            <div class="logo">🧩</div>
+            <h1 class="start-title">Sudoku</h1>
+            <p class="start-subtitle">Choose your challenge level</p>
+            
+            <div class="start-difficulty">
+                <div class="start-buttons">
+                    <button class="start-btn easy" onclick="startGame('easy')">
+                        Easy
+                        <div style="font-size: 12px; margin-top: 4px; opacity: 0.8;">3 empty cells</div>
+                    </button>
+                    <button class="start-btn medium" onclick="startGame('medium')">
+                        Medium
+                        <div style="font-size: 12px; margin-top: 4px; opacity: 0.8;">45 empty cells</div>
+                    </button>
+                    <button class="start-btn hard" onclick="startGame('hard')">
+                        Hard
+                        <div style="font-size: 12px; margin-top: 4px; opacity: 0.8;">55 empty cells</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div class="game-screen" id="game-screen">
+            <button class="back-btn" onclick="showStartScreen()">← Menu</button>
+            
+            <div class="header">
+                <h1 class="title">🧩 Sudoku</h1>
+                <div class="difficulty-display" id="difficulty-display">EASY</div>
+            </div>
+
+            <div class="game-controls">
+                <button class="control-btn new-game-btn" onclick="restartCurrentGame()">New Game</button>
+                <button class="control-btn hint-btn" onclick="useHint()">Hint</button>
+            </div>
+
+            <div class="status">
+                <div class="timer" id="timer">00:00</div>
+                <div class="hints-left">Hints: <span id="hints-count">3</span></div>
+            </div>
+
+            <div class="sudoku-grid" id="sudoku-grid"></div>
+
+            <div class="number-pad">
+                <button class="number-btn" onclick="inputNumber(1)">1</button>
+                <button class="number-btn" onclick="inputNumber(2)">2</button>
+                <button class="number-btn" onclick="inputNumber(3)">3</button>
+                <button class="number-btn" onclick="inputNumber(4)">4</button>
+                <button class="number-btn" onclick="inputNumber(5)">5</button>
+                <button class="number-btn" onclick="inputNumber(6)">6</button>
+                <button class="number-btn" onclick="inputNumber(7)">7</button>
+                <button class="number-btn" onclick="inputNumber(8)">8</button>
+                <button class="number-btn" onclick="inputNumber(9)">9</button>
+                <button class="number-btn erase-btn" onclick="inputNumber(0)">✗</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="victory" id="victory-modal">
+        <div class="victory-content">
+            <div class="victory-title">🎉 Congratulations!</div>
+            <div class="victory-time" id="victory-time">Completed in 00:00</div>
+            <div style="margin-top: 20px;">
+                <button class="play-again-btn" onclick="restartCurrentGame()">Play Again</button>
+                <button class="back-to-menu-btn" onclick="showStartScreen()">Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class SudokuGame {
+            constructor() {
+                this.grid = Array(9).fill().map(() => Array(9).fill(0));
+                this.solution = Array(9).fill().map(() => Array(9).fill(0));
+                this.given = Array(9).fill().map(() => Array(9).fill(false));
+                this.selectedCell = null;
+                this.difficulty = 'easy';
+                this.startTime = null;
+                this.timeInterval = null;
+                this.hintsLeft = 3;
+                
+                this.createGrid();
+                
+                // Initialize Telegram Web App
+                if (window.Telegram && window.Telegram.WebApp) {
+                    window.Telegram.WebApp.ready();
+                    window.Telegram.WebApp.expand();
+                    window.Telegram.WebApp.disableVerticalSwipes();
+                }
+            }
+
+            createGrid() {
+                const gridElement = document.getElementById('sudoku-grid');
+                gridElement.innerHTML = '';
+                
+                for (let i = 0; i < 81; i++) {
+                    const cell = document.createElement('input');
+                    cell.type = 'text';
+                    cell.className = 'sudoku-cell';
+                    cell.maxLength = 1;
+                    cell.dataset.index = i;
+                    cell.inputMode = 'numeric';
+                    cell.pattern = '[1-9]*';
+                    
+                    // Add click event
+                    cell.addEventListener('click', () => {
+                        this.selectCell(i);
+                    });
+                    
+                    // Prevent default input behavior
+                    cell.addEventListener('input', (e) => {
+                        e.preventDefault();
+                        const value = e.target.value;
+                        if (value >= '1' && value <= '9') {
+                            this.inputNumber(parseInt(value));
+                        } else if (value === '') {
+                            this.inputNumber(0);
+                        }
+                        return false;
+                    });
+                    
+                    gridElement.appendChild(cell);
+                }
+                
+                // Add keyboard support
+                document.addEventListener('keydown', (e) => {
+                    if (e.key >= '1' && e.key <= '9') {
+                        e.preventDefault();
+                        this.inputNumber(parseInt(e.key));
+                    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                        e.preventDefault();
+                        this.inputNumber(0);
+                    }
+                });
+            }
+
+            generateSudoku() {
+                // Reset grids
+                this.solution = Array(9).fill().map(() => Array(9).fill(0));
+                this.grid = Array(9).fill().map(() => Array(9).fill(0));
+                this.given = Array(9).fill().map(() => Array(9).fill(false));
+                
+                // Generate a complete valid Sudoku solution
+                this.fillGrid(this.solution);
+                
+                // Create puzzle by removing numbers
+                this.grid = this.solution.map(row => [...row]);
+                
+                const cellsToRemove = this.getCellsToRemove();
+                const positions = [];
+                for (let i = 0; i < 81; i++) {
+                    positions.push([Math.floor(i / 9), i % 9]);
+                }
+                
+                // Shuffle positions
+                for (let i = positions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [positions[i], positions[j]] = [positions[j], positions[i]];
+                }
+                
+                // Remove numbers
+                for (let i = 0; i < cellsToRemove && i < positions.length; i++) {
+                    const [row, col] = positions[i];
+                    this.grid[row][col] = 0;
+                }
+                
+                // Mark given numbers
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (this.grid[row][col] !== 0) {
+                            this.given[row][col] = true;
+                        }
+                    }
+                }
+            }
+
+            getCellsToRemove() {
+                switch (this.difficulty) {
+                    case 'easy': return 3;
+                    case 'medium': return 45;
+                    case 'hard': return 55;
+                    default: return 3;
+                }
+            }
+
+            fillGrid(grid) {
+                const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+                
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (grid[row][col] === 0) {
+                            // Shuffle numbers
+                            for (let i = numbers.length - 1; i > 0; i--) {
+                                const j = Math.floor(Math.random() * (i + 1));
+                                [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+                            }
+                            
+                            for (let num of numbers) {
+                                if (this.isValidMove(grid, row, col, num)) {
+                                    grid[row][col] = num;
+                                    if (this.fillGrid(grid)) {
+                                        return true;
+                                    }
+                                    grid[row][col] = 0;
+                                }
+                            }
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            isValidMove(grid, row, col, num) {
+                // Check row
+                for (let c = 0; c < 9; c++) {
+                    if (c !== col && grid[row][c] === num) return false;
+                }
+                
+                // Check column
+                for (let r = 0; r < 9; r++) {
+                    if (r !== row && grid[r][col] === num) return false;
+                }
+                
+                // Check 3x3 box
+                const boxRow = Math.floor(row / 3) * 3;
+                const boxCol = Math.floor(col / 3) * 3;
+                for (let r = boxRow; r < boxRow + 3; r++) {
+                    for (let c = boxCol; c < boxCol + 3; c++) {
+                        if ((r !== row || c !== col) && grid[r][c] === num) return false;
+                    }
+                }
+                
+                return true;
+            }
+
+            startNewGame(difficulty = this.difficulty) {
+                this.difficulty = difficulty;
+                this.selectedCell = null;
+                this.hintsLeft = 3;
+                
+                document.getElementById('hints-count').textContent = this.hintsLeft;
+                document.querySelector('.hint-btn').disabled = false;
+                document.getElementById('difficulty-display').textContent = difficulty.toUpperCase();
+                
+                this.generateSudoku();
+                this.updateDisplay();
+                this.startTimer();
+            }
+
+            updateDisplay() {
+                const cells = document.querySelectorAll('.sudoku-cell');
+                cells.forEach((cell, index) => {
+                    const row = Math.floor(index / 9);
+                    const col = index % 9;
+                    
+                    cell.value = this.grid[row][col] || '';
+                    cell.className = 'sudoku-cell';
+                    
+                    if (this.given[row][col]) {
+                        cell.classList.add('given');
+                        cell.readOnly = true;
+                    } else {
+                        cell.readOnly = false;
+                    }
+                    
+                    if (this.selectedCell === index) {
+                        cell.classList.add('selected');
+                    }
+                });
+            }
+
+            selectCell(index) {
+                const row = Math.floor(index / 9);
+                const col = index % 9;
+                
+                if (this.given[row][col]) return;
+                
+                this.selectedCell = index;
+                this.updateDisplay();
+            }
+
+            inputNumber(number) {
+                if (this.selectedCell === null) return;
+                
+                const row = Math.floor(this.selectedCell / 9);
+                const col = this.selectedCell % 9;
+                
+                if (this.given[row][col]) return;
+                
+                // Clear previous classes
+                const cell = document.querySelector(`[data-index="${this.selectedCell}"]`);
+                cell.classList.remove('error', 'hint');
+                
+                this.grid[row][col] = number;
+                
+                if (number !== 0 && !this.isValidMove(this.grid, row, col, number)) {
+                    cell.classList.add('error');
+                    setTimeout(() => {
+                        cell.classList.remove('error');
+                    }, 1000);
+                }
+                
+                this.updateDisplay();
+                this.checkCompletion();
+            }
+
+            useHint() {
+                if (this.hintsLeft <= 0) return;
+                
+                // Find a random empty cell
+                const emptyCells = [];
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (!this.given[row][col] && this.grid[row][col] === 0) {
+                            emptyCells.push({ row, col, index: row * 9 + col });
+                        }
+                    }
+                }
+                
+                if (emptyCells.length === 0) return;
+                
+                // Select random empty cell
+                const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                const { row, col, index } = randomCell;
+                
+                // Fill with correct number
+                this.grid[row][col] = this.solution[row][col];
+                this.hintsLeft--;
+                
+                // Update UI
+                document.getElementById('hints-count').textContent = this.hintsLeft;
+                if (this.hintsLeft === 0) {
+                    document.querySelector('.hint-btn').disabled = true;
+                }
+                
+                // Highlight the hint cell
+                const cell = document.querySelector(`[data-index="${index}"]`);
+                cell.classList.add('hint');
+                
+                // Select the cell that got the hint
+                this.selectedCell = index;
+                
+                this.updateDisplay();
+                this.checkCompletion();
+            }
+
+            checkCompletion() {
+                // Check if all cells are filled
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (this.grid[row][col] === 0) return;
+                    }
+                }
+                
+                // Check if solution is correct
+                for (let row = 0; row < 9; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        if (!this.isValidMove(this.grid, row, col, this.grid[row][col])) {
+                            return;
+                        }
+                    }
+                }
+                
+                this.showVictory();
+            }
+
+            showVictory() {
+                this.stopTimer();
+                const modal = document.getElementById('victory-modal');
+                const timeElement = document.getElementById('victory-time');
+                timeElement.textContent = `Completed in ${document.getElementById('timer').textContent} on ${this.difficulty.toUpperCase()} level`;
+                modal.classList.add('show');
+                
+                // Send completion data to Telegram
+                if (window.Telegram && window.Telegram.WebApp) {
+                    window.Telegram.WebApp.sendData(JSON.stringify({
+                        action: 'game_completed',
+                        difficulty: this.difficulty,
+                        time: document.getElementById('timer').textContent
+                    }));
+                }
+            }
+
+            startTimer() {
+                this.stopTimer();
+                this.startTime = Date.now();
+                this.timeInterval = setInterval(() => {
+                    const elapsed = Date.now() - this.startTime;
+                    const minutes = Math.floor(elapsed / 60000);
+                    const seconds = Math.floor((elapsed % 60000) / 1000);
+                    document.getElementById('timer').textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+            }
+
+            stopTimer() {
+                if (this.timeInterval) {
+                    clearInterval(this.timeInterval);
+                    this.timeInterval = null;
+                }
+            }
+        }
+
+        // Global game instance
+        let game;
+
+        // Global functions for UI interaction
+        function startGame(difficulty) {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('active');
+            
+            if (!game) {
+                game = new SudokuGame();
+            }
+            
+            game.startNewGame(difficulty);
+        }
+
+        function showStartScreen() {
+            document.getElementById('victory-modal').classList.remove('show');
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('start-screen').classList.remove('hidden');
+            
+            if (game) {
+                game.stopTimer();
+            }
+        }
+
+        function restartCurrentGame() {
+            document.getElementById('victory-modal').classList.remove('show');
+            if (game) {
+                game.startNewGame();
+            }
+        }
+
+        function inputNumber(number) {
+            if (game) {
+                game.inputNumber(number);
+            }
+        }
+
+        function useHint() {
+            if (game) {
+                game.useHint();
+            }
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            // Show start screen by default
+            document.getElementById('start-screen').classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
