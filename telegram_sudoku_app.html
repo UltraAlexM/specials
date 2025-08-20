@@ -319,6 +319,17 @@
             color: #6b7280;
         }
 
+        .mistakes-left {
+            font-size: 12px;
+            color: #dc2626;
+            margin-top: 3px;
+        }
+
+        .mistakes-left .mistake-number {
+            color: #ef4444;
+            font-weight: bold;
+        }
+
         .difficulty-display {
             font-size: 14px;
             font-weight: 600;
@@ -444,7 +455,7 @@
                 <div class="start-buttons">
                     <button class="start-btn easy" onclick="startGame('easy')">
                         Easy
-                        <div style="font-size: 12px; margin-top: 4px; opacity: 0.8;">3 empty cells</div>
+                        <div style="font-size: 12px; margin-top: 4px; opacity: 0.8;">35 empty cells</div>
                     </button>
                     <button class="start-btn medium" onclick="startGame('medium')">
                         Medium
@@ -475,6 +486,7 @@
             <div class="status">
                 <div class="timer" id="timer">00:00</div>
                 <div class="hints-left">Hints: <span id="hints-count">3</span></div>
+                <div class="mistakes-left">Mistakes: <span id="mistakes-count" class="mistake-number">0</span>/<span id="max-mistakes" class="mistake-number">5</span></div>
             </div>
 
             <div class="sudoku-grid" id="sudoku-grid"></div>
@@ -516,6 +528,8 @@
                 this.startTime = null;
                 this.timeInterval = null;
                 this.hintsLeft = 3;
+                this.mistakesMade = 0;
+                this.maxMistakes = 5;
                 
                 this.createGrid();
                 
@@ -545,7 +559,7 @@
                         this.selectCell(i);
                     });
                     
-                    // Prevent default input behavior
+                    // Prevent default input behavior and force blur
                     cell.addEventListener('input', (e) => {
                         e.preventDefault();
                         const value = e.target.value;
@@ -554,7 +568,16 @@
                         } else if (value === '') {
                             this.inputNumber(0);
                         }
+                        // Force blur on mobile devices
+                        e.target.blur();
                         return false;
+                    });
+                    
+                    // Additional blur handling for mobile
+                    cell.addEventListener('keyup', (e) => {
+                        if (e.key >= '1' && e.key <= '9') {
+                            e.target.blur();
+                        }
                     });
                     
                     gridElement.appendChild(cell);
@@ -614,10 +637,19 @@
 
             getCellsToRemove() {
                 switch (this.difficulty) {
-                    case 'easy': return 3;
+                    case 'easy': return 35;
                     case 'medium': return 45;
                     case 'hard': return 55;
-                    default: return 3;
+                    default: return 35;
+                }
+            }
+
+            getMaxMistakes() {
+                switch (this.difficulty) {
+                    case 'easy': return 5;
+                    case 'medium': return 3;
+                    case 'hard': return 1;
+                    default: return 5;
                 }
             }
 
@@ -676,8 +708,12 @@
                 this.difficulty = difficulty;
                 this.selectedCell = null;
                 this.hintsLeft = 3;
+                this.mistakesMade = 0;
+                this.maxMistakes = this.getMaxMistakes();
                 
                 document.getElementById('hints-count').textContent = this.hintsLeft;
+                document.getElementById('mistakes-count').textContent = this.mistakesMade;
+                document.getElementById('max-mistakes').textContent = this.maxMistakes;
                 document.querySelector('.hint-btn').disabled = false;
                 document.getElementById('difficulty-display').textContent = difficulty.toUpperCase();
                 
@@ -733,10 +769,33 @@
                 this.grid[row][col] = number;
                 
                 if (number !== 0 && !this.isValidMove(this.grid, row, col, number)) {
+                    this.mistakesMade++;
+                    document.getElementById('mistakes-count').textContent = this.mistakesMade;
+                    
                     cell.classList.add('error');
                     setTimeout(() => {
                         cell.classList.remove('error');
                     }, 1000);
+                    
+                    // Check if game over due to too many mistakes
+                    if (this.mistakesMade >= this.maxMistakes) {
+                        this.showGameOver();
+                        return;
+                    }
+                }
+                
+                // Remove focus from the cell after input (enhanced for mobile)
+                this.selectedCell = null;
+                cell.blur();
+                
+                // Additional mobile keyboard dismissal
+                if (document.activeElement) {
+                    document.activeElement.blur();
+                }
+                
+                // Force viewport to reset on iOS
+                if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+                    window.scrollTo(0, 0);
                 }
                 
                 this.updateDisplay();
@@ -818,6 +877,22 @@
                         time: document.getElementById('timer').textContent
                     }));
                 }
+            }
+
+            showGameOver() {
+                this.stopTimer();
+                const modal = document.getElementById('victory-modal');
+                const titleElement = modal.querySelector('.victory-title');
+                const timeElement = document.getElementById('victory-time');
+                
+                titleElement.textContent = '💥 Game Over!';
+                timeElement.textContent = `Too many mistakes on ${this.difficulty.toUpperCase()} level`;
+                modal.classList.add('show');
+                
+                // Reset title back after hiding modal
+                setTimeout(() => {
+                    titleElement.textContent = '🎉 Congratulations!';
+                }, 500);
             }
 
             startTimer() {
